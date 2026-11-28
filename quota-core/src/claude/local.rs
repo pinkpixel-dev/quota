@@ -149,13 +149,16 @@ pub fn read_local_credentials() -> Result<LocalClaudeCredentials, LocalCredentia
     let file_result = read_local_credentials_at(&path);
 
     #[cfg(target_os = "macos")]
-    if matches!(
-        file_result,
-        Err(LocalCredentialError::NotFound) | Err(LocalCredentialError::Malformed(_))
-    ) {
-        if let Ok(keychain_creds) = read_keychain_credentials() {
-            return Ok(keychain_creds);
+    match file_result {
+        Err(LocalCredentialError::NotFound) => {
+            return read_keychain_credentials();
         }
+        Err(LocalCredentialError::Malformed(_)) => {
+            if let Ok(keychain_creds) = read_keychain_credentials() {
+                return Ok(keychain_creds);
+            }
+        }
+        _ => {}
     }
 
     file_result
