@@ -74,6 +74,23 @@ fn a_started_rolling_window_keeps_its_reset_time() {
 }
 
 #[test]
+fn a_sliver_of_real_use_keeps_the_reset_time() {
+    // 0.4% used rounds to 100% left, but the window has started, so the
+    // reset is real even though it is still almost five hours out.
+    let resets_at = chrono::DateTime::from_timestamp(NOW + 5 * 60 * 60 - 30, 0)
+        .expect("timestamp")
+        .to_rfc3339();
+    let raw = json!({
+        "usage": {"rolling": {"status": "ok", "percent": 0.4, "resetsAt": resets_at}}
+    });
+
+    let usage = normalize_usage_response(&raw, NOW);
+
+    assert_eq!(usage.windows[0].remaining_percent, Some(100));
+    assert_eq!(usage.windows[0].reset_at, Some(NOW + 5 * 60 * 60 - 30));
+}
+
+#[test]
 fn a_body_with_no_windows_is_said_out_loud() {
     // The endpoint is undocumented, so a shape change must surface as a note
     // rather than render a blank that looks like a broken provider.

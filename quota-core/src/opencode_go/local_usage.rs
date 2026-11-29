@@ -8,6 +8,7 @@
 use crate::usage::{ProviderUsage, UsageWindow};
 use chrono::Utc;
 use serde_json::Value;
+use std::time::Duration;
 
 use super::local::{LocalCredentialError, LocalOpenCodeCredentials};
 
@@ -52,13 +53,14 @@ impl std::fmt::Display for LocalUsageError {
 /// can be tested without a clock.
 pub fn normalize_usage_response(raw: &Value, now: i64) -> ProviderUsage {
     let usage = raw.get("usage");
+    let rolling = usage.and_then(|u| u.get("rolling"));
 
     let mut windows = vec![
-        window_from(usage.and_then(|u| u.get("rolling")), "5h"),
+        window_from(rolling, "5h"),
         window_from(usage.and_then(|u| u.get("weekly")), "Wk"),
         window_from(usage.and_then(|u| u.get("monthly")), "Mo"),
     ];
-    mark_unstarted_rolling(&mut windows[0], now);
+    mark_unstarted_rolling(&mut windows[0], used_percent(rolling), now);
     windows.retain(|w| w.remaining_percent.is_some());
 
     // A body with none of the three windows is a change in the undocumented
@@ -81,10 +83,7 @@ pub fn normalize_usage_response(raw: &Value, now: i64) -> ProviderUsage {
 /// been used, so the number is inverted into the remaining percent the shared
 /// model stores.
 fn window_from(block: Option<&Value>, label: &str) -> UsageWindow {
-    let used = block
-        .and_then(|b| b.get("percent"))
-        .and_then(Value::as_f64)
-        .filter(|used| used.is_finite());
+    let used = used_percent(block);
 
     UsageWindow {
         label: label.to_string(),
@@ -98,13 +97,23 @@ fn window_from(block: Option<&Value>, label: &str) -> UsageWindow {
     }
 }
 
+/// The raw used percent of a window block, before any rounding.
+fn used_percent(block: Option<&Value>) -> Option<f64> {
+    block
+        .and_then(|b| b.get("percent"))
+        .and_then(Value::as_f64)
+        .filter(|used| used.is_finite())
+}
+
 /// An unused rolling window (nothing used, reset a full five hours out) has
 /// not actually started, so there is nothing to roll over yet. Keeping the
 /// placeholder would tell the user a window is closing when it is not.
-fn mark_unstarted_rolling(window: &mut UsageWindow, now: i64) {
-    let unused = window
-        .remaining_percent
-        .is_some_and(|remaining| remaining == 100);
+///
+/// `used` is the raw percent, checked before rounding, so a window with a
+/// sliver of real use (0.4% rounds to 100% left) keeps its reset time. This
+/// matches the desktop app.
+fn mark_unstarted_rolling(window: &mut UsageWindow, used: Option<f64>, now: i64) {
+    let unused = used == Some(0.0);
     let full_window_ahead = window.reset_at.is_some_and(|reset| {
         reset - now >= ROLLING_WINDOW_SECONDS - ROLLING_PLACEHOLDER_TOLERANCE_SECONDS
     });
@@ -121,15 +130,23 @@ pub async fn fetch_local_usage() -> Result<ProviderUsage, LocalUsageError> {
 
 /// The request itself, split out so tests can point it at a local listener.
 async fn fetch_usage_at(url: &str, access_token: &str) -> Result<ProviderUsage, LocalUsageError> {
-    let response = reqwest::Client::new()
+    // A timeout keeps a stalled request from holding up the Herdr refresh
+    // cycle, and redirects are refused so the bearer token only ever goes to
+    // the URL above. Same settings as the Kimi reader.
+    let client = reqwest::Client::builder()
+        .timeout(Duration::from_secs(8))
+        .redirect(reqwest::redirect::Policy::none())
+        .build()
+        .map_err(|_| LocalUsageError::Request("could not create HTTP client".to_string()))?;
+    let response = client
         .get(url)
         .header(reqwest::header::ACCEPT, "application/json")
         .header(
             reqwest::header::AUTHORIZATION,
             format!("Bearer {}", access_token),
         )
-        // The endpoint sits behind Cloudflare, which bans the default
-        // python-urllib User-Agent; every other reader here sends "quota".
+        // The endpoint sits behind Cloudflare, which rejects some generic
+        // client User-Agents. Every other reader here sends "quota".
         .header(reqwest::header::USER_AGENT, "quota")
         .send()
         .await
@@ -140,6 +157,14 @@ async fn fetch_usage_at(url: &str, access_token: &str) -> Result<ProviderUsage, 
         return Err(LocalUsageError::Unauthorized);
     }
     if status.as_u16() == 403 {
+        // Cloudflare also answers 403 when it blocks or challenges a request,
+        // and marks those with `cf-mitigated`. Telling a paying user they have
+        // no subscription in that case would be wrong.
+        if response.headers().contains_key("cf-mitigated") {
+            return Err(LocalUsageError::Request(
+                "blocked by Cloudflare (HTTP 403)".to_string(),
+            ));
+        }
         return Err(LocalUsageError::NoSubscription);
     }
     if !status.is_success() {
@@ -167,9 +192,18 @@ mod tests {
     use std::time::Duration;
 
     fn request(status: u16, body: &str) -> Result<ProviderUsage, LocalUsageError> {
+        request_with_headers(status, "", body)
+    }
+
+    fn request_with_headers(
+        status: u16,
+        extra_headers: &str,
+        body: &str,
+    ) -> Result<ProviderUsage, LocalUsageError> {
         let listener = TcpListener::bind("127.0.0.1:0").unwrap();
         let url = format!("http://{}/usage", listener.local_addr().unwrap());
         let body = body.to_string();
+        let extra_headers = extra_headers.to_string();
         let server = std::thread::spawn(move || {
             let (mut stream, _) = listener.accept().unwrap();
             stream
@@ -189,8 +223,9 @@ mod tests {
             assert!(request.contains("user-agent: quota\r\n"));
             write!(
                 stream,
-                "HTTP/1.1 {} Test\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{}",
+                "HTTP/1.1 {} Test\r\n{}Content-Length: {}\r\nConnection: close\r\n\r\n{}",
                 status,
+                extra_headers,
                 body.len(),
                 body
             )
@@ -234,6 +269,27 @@ mod tests {
         assert!(matches!(error, LocalUsageError::NoSubscription));
         assert!(error.to_string().contains("no OpenCode Go subscription"));
         assert!(!format!("{} {:?}", error, error).contains("secret"));
+    }
+
+    #[test]
+    fn a_cloudflare_block_is_not_mistaken_for_a_missing_subscription() {
+        let error = request_with_headers(403, "cf-mitigated: challenge\r\n", "response-secret")
+            .unwrap_err();
+        assert!(matches!(error, LocalUsageError::Request(_)));
+        assert!(error.to_string().contains("Cloudflare"));
+        assert!(!format!("{} {:?}", error, error).contains("secret"));
+    }
+
+    #[test]
+    fn a_redirect_is_not_followed() {
+        // The bearer token must never be sent anywhere but the usage URL.
+        let error = request_with_headers(
+            302,
+            "Location: http://127.0.0.1:9/elsewhere\r\n",
+            "response-secret",
+        )
+        .unwrap_err();
+        assert!(error.to_string().contains("HTTP 302"));
     }
 
     #[test]

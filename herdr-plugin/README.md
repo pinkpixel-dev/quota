@@ -21,6 +21,7 @@ The labels differ by provider, because the providers themselves measure differen
 | `grok` | `Credit` | the credit pool for the billing period |
 | `kiro` | `Credits`, `Bonus` | base credits, and a bonus or free trial pool when you have one |
 | `kimi`, `kimi-code`, `kimi code` | `5h`, `Wk`, `Mo`, `Code` | Kimi Code subscription windows, showing the first two available |
+| `opencode` | `5h`, `Wk`, `Mo` | OpenCode Go subscription windows, showing the first two available |
 
 The percentages are how much you have left, not how much you've used.
 
@@ -143,6 +144,8 @@ One thing worth knowing: several of these tools keep separate credentials for th
 Kimi Code needs you to have signed in with `/login`. The plugin reads the token from `~/.kimi-code/credentials/kimi-code.json`, or from `$KIMI_CODE_HOME/credentials/kimi-code.json` if you've set that. Like the others, it's never refreshed or changed, so if it has expired or gets rejected, run Kimi Code to refresh it, or use `/login` again.
 
 By default usage comes from `https://api.kimi.com/coding/v1`. You can set `KIMI_CODE_BASE_URL` to the other official endpoint, `https://api.kimi.ai/coding/v1`, but that's the only alternative. Any other address is rejected before the token is sent, so custom gateways won't work. This only supports the current [kimi-code](https://github.com/MoonshotAI/kimi-code) CLI, not the archived `kimi-cli` and its `~/.kimi` folder, and API key logins aren't supported.
+
+OpenCode Go reads the OpenCode console's own sign-in, so run `npx @opencode/console login` first. The token comes from `~/.local/share/opencode-console/credential.json`, or `$XDG_DATA_HOME/opencode-console/credential.json` if you've set that, and no Go API key is needed. Any `opencode` pane shows your Go usage, even when that pane is running OpenCode with a different provider. If you're not signed in to the console, that pane just shows nothing.
 
 ## When the sidebar shows nothing
 
