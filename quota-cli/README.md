@@ -64,7 +64,7 @@ A failed cycle is not fatal. If Herdr is not running, or a provider is signed ou
 
 | Provider | Source |
 |---|---|
-| Claude | `~/.claude/.credentials.json`, or the macOS Keychain when that file is missing |
+| Claude | `~/.claude/.credentials.json`, or the macOS Keychain when that file is missing or has no Claude login in it |
 | Codex | `~/.codex/auth.json`, honoring `CODEX_HOME` |
 | Cursor | `~/.config/cursor/auth.json` |
 | Antigravity | CLI token file `~/.gemini/antigravity-cli/antigravity-oauth-token` while its token is fresh, then the OS keyring (read through `/usr/bin/security` on macOS), then `~/.gemini/oauth_creds.json` |
