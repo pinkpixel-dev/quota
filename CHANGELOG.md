@@ -8,6 +8,29 @@ All notable changes to this project will be documented here.
 
 - Added `website/`, a homepage and docs site built with Astro and Starlight. It covers the desktop app, the VS Code extension, `quota-cli`, and the Herdr plugin, with screenshots, install steps, and direct download links for each release.
 
+## quota-cli 0.5.0 - November 28, 2026
+
+OpenCode Go is now in `quota-cli` and the Herdr plugin, and Claude on macOS finds your login in the Keychain even when `~/.claude/.credentials.json` exists without it.
+
+### ✨ OpenCode Go
+
+- `quota-cli usage` now reports OpenCode Go as `opencode-go`, with `5h`, `Wk`, and `Mo` windows. It reads the OpenCode console's own sign-in from `~/.local/share/opencode-console/credential.json` (honoring `XDG_DATA_HOME`), so you need to have run `npx @opencode/console login`, but you don't need a Go API key. Thanks to @yassiridhbi. ([#27](https://github.com/pinkpixel-dev/quota/pull/27))
+- Herdr maps the `opencode` agent kind to OpenCode Go, so OpenCode panes get a usage token. That includes panes running OpenCode with a different provider.
+- An unstarted 5-hour window doesn't show its placeholder reset time, same as the desktop app. The check uses the raw percent, so a window with a tiny bit of real use keeps its reset.
+- The request times out after 8 seconds and doesn't follow redirects, so the token only ever goes to the usage URL. A `403` that Cloudflare marks with `cf-mitigated` is reported as a blocked request instead of "no Go subscription".
+
+### 🐛 Fixes
+
+- On macOS, Claude now falls back to the Keychain when `~/.claude/.credentials.json` exists but holds no Claude login, for example when it only has MCP tokens. Before, that file stopped the lookup with "no claudeAiOauth block". If the Keychain read fails too, you still get the original file error. Thanks to @ernestas-poskus. ([#28](https://github.com/pinkpixel-dev/quota/pull/28))
+
+### 🧩 quota-core
+
+- New public `opencode_go` module with `local` (credential reader) and `local_usage` (fetch and normalize). `opencode-go` is added to `PROVIDERS` and `fetch_provider`.
+
+### 🏷️ Versioning
+
+- Bumped `quota-cli` to `0.5.0` and `quota-core` to `0.4.0`. The desktop app, the VS Code extension, and the Herdr plugin manifest keep their current versions. The desktop app has its own Claude login and its own OpenCode Go key entry, so neither change affects it.
+
 ## quota-cli 0.4.0 - November 8, 2026
 
 Antigravity now shows both of its shared pools and the separate Argon allowance, not just the Gemini pair.

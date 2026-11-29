@@ -103,7 +103,9 @@ OpenCode Go doesn't have a sign-in flow for other apps, so you connect it with y
 - **Desktop:** open Integrations, click **Add key** on the OpenCode Go row, and paste it in. The name field is optional. Leave it blank and the account shows up as the last four characters of the key.
 - **VS Code:** run `Quota: Connect OpenCode Go` and paste the key when it asks.
 
-Quota checks the key before saving it, then shows your 5-hour, weekly, and monthly usage as percentages, the same numbers the OpenCode console shows. Usage comes from an endpoint OpenCode doesn't document yet, so if they change it, this provider might need a quick update. `quota-cli` doesn't support OpenCode Go yet.
+Quota checks the key before saving it, then shows your 5-hour, weekly, and monthly usage as percentages, the same numbers the OpenCode console shows. Usage comes from an endpoint OpenCode doesn't document yet, so if they change it, this provider might need a quick update.
+
+`quota-cli` doesn't need the key. It reads the OpenCode console's own sign-in, so run `npx @opencode/console login` once and the CLI picks it up.
 
 ## Quota CLI
 
