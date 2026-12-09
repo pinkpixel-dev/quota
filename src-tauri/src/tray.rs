@@ -1,10 +1,15 @@
 use serde::Deserialize;
 use std::sync::Mutex;
 use tauri::{
+    image::Image,
     menu::{Menu, MenuItem, PredefinedMenuItem},
     tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent},
     App, AppHandle, Emitter, Manager, State, Wry,
 };
+
+/// Transparent tray mark derived from the app icon. The window icon keeps a dark
+/// plate that disappears on dark Linux panels; this asset drops that plate.
+const TRAY_ICON_PNG: &[u8] = include_bytes!("../icons/tray-icon.png");
 
 const REFRESH_MENU_ID: &str = "refresh-usage";
 const SHOW_MENU_ID: &str = "show";
@@ -65,8 +70,15 @@ pub fn setup(app: &mut App) -> tauri::Result<()> {
             }
         });
 
-    if let Some(icon) = app.default_window_icon() {
-        tray_builder = tray_builder.icon(icon.clone());
+    match Image::from_bytes(TRAY_ICON_PNG) {
+        Ok(icon) => {
+            tray_builder = tray_builder.icon(icon);
+        }
+        Err(_) => {
+            if let Some(icon) = app.default_window_icon() {
+                tray_builder = tray_builder.icon(icon.clone());
+            }
+        }
     }
 
     tray_builder.build(app)?;

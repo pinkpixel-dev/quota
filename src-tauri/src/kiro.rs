@@ -1,6 +1,6 @@
 use base64::Engine;
 use serde::{Deserialize, Serialize};
-use serde_json::{json, Value};
+use serde_json::{Value, json};
 use sha2::{Digest, Sha256};
 use std::fs;
 use std::path::{Path, PathBuf};
@@ -26,7 +26,6 @@ struct PendingKiroOAuth {
     login_id: String,
     state: String,
     code_verifier: String,
-    callback_port: u16,
     callback_url: String,
     expires_at: i64,
     // Set by the callback server when the browser redirects back
@@ -161,7 +160,6 @@ pub fn kiro_oauth_login_start() -> Result<KiroOAuthStartResponse, String> {
         login_id: login_id.clone(),
         state: state.clone(),
         code_verifier,
-        callback_port,
         callback_url: callback_url.clone(),
         expires_at,
         callback_result: None,
@@ -302,10 +300,10 @@ pub fn kiro_oauth_submit_callback_url(
                 if pending.login_id != login_id {
                     return Err("Login session changed.".to_string());
                 }
-                if let Some(expected_state) = &state {
-                    if expected_state != &pending.state {
-                        return Err("State mismatch in callback URL.".to_string());
-                    }
+                if let Some(expected_state) = &state
+                    && expected_state != &pending.state
+                {
+                    return Err("State mismatch in callback URL.".to_string());
                 }
                 pending.callback_result = Some(Ok(CallbackData {
                     code,
@@ -504,16 +502,16 @@ fn spawn_callback_server(port: u16, expected_login_id: String, expected_state: S
 
                 {
                     let mut guard = PENDING_KIRO_OAUTH.lock().unwrap_or_else(|e| e.into_inner());
-                    if let Some(pending) = guard.as_mut() {
-                        if pending.login_id == expected_login_id {
-                            pending.callback_result = Some(Ok(CallbackData {
-                                code,
-                                path: path.clone(),
-                                login_option,
-                                issuer_url,
-                                idc_region,
-                            }));
-                        }
+                    if let Some(pending) = guard.as_mut()
+                        && pending.login_id == expected_login_id
+                    {
+                        pending.callback_result = Some(Ok(CallbackData {
+                            code,
+                            path: path.clone(),
+                            login_option,
+                            issuer_url,
+                            idc_region,
+                        }));
                     }
                 }
 
@@ -530,10 +528,11 @@ fn spawn_callback_server(port: u16, expected_login_id: String, expected_state: S
 
 fn set_callback_error(expected_login_id: &str, expected_state: &str, message: String) {
     let mut guard = PENDING_KIRO_OAUTH.lock().unwrap_or_else(|e| e.into_inner());
-    if let Some(pending) = guard.as_mut() {
-        if pending.login_id == expected_login_id && pending.state == expected_state {
-            pending.callback_result = Some(Err(message));
-        }
+    if let Some(pending) = guard.as_mut()
+        && pending.login_id == expected_login_id
+        && pending.state == expected_state
+    {
+        pending.callback_result = Some(Err(message));
     }
 }
 
@@ -1155,10 +1154,11 @@ async fn fetch_and_apply_usage(
 fn apply_usage(account: &mut StoredKiroAccount, usage: &Value) {
     let parsed = parse_usage(usage);
 
-    if let Some(email) = parsed.email {
-        if !email.is_empty() && email.contains('@') {
-            account.email = email;
-        }
+    if let Some(email) = parsed.email
+        && !email.is_empty()
+        && email.contains('@')
+    {
+        account.email = email;
     }
     if let Some(v) = parsed.plan_name {
         account.plan_name = Some(v);
@@ -1460,12 +1460,12 @@ fn get_path<'a>(root: &'a Value, path: &[&str]) -> Option<&'a Value> {
 fn pick_string(root: Option<&Value>, paths: &[&[&str]]) -> Option<String> {
     let root = root?;
     for path in paths {
-        if let Some(val) = get_path(root, path) {
-            if let Some(text) = val.as_str() {
-                let trimmed = text.trim();
-                if !trimmed.is_empty() {
-                    return Some(trimmed.to_string());
-                }
+        if let Some(val) = get_path(root, path)
+            && let Some(text) = val.as_str()
+        {
+            let trimmed = text.trim();
+            if !trimmed.is_empty() {
+                return Some(trimmed.to_string());
             }
         }
     }
@@ -1479,12 +1479,11 @@ fn pick_number(root: Option<&Value>, paths: &[&[&str]]) -> Option<f64> {
             if let Some(n) = val.as_f64().filter(|n| n.is_finite()) {
                 return Some(n);
             }
-            if let Some(text) = val.as_str() {
-                if let Ok(n) = text.trim().parse::<f64>() {
-                    if n.is_finite() {
-                        return Some(n);
-                    }
-                }
+            if let Some(text) = val.as_str()
+                && let Ok(n) = text.trim().parse::<f64>()
+                && n.is_finite()
+            {
+                return Some(n);
             }
         }
     }
@@ -1494,10 +1493,10 @@ fn pick_number(root: Option<&Value>, paths: &[&[&str]]) -> Option<f64> {
 fn pick_timestamp(root: Option<&Value>, paths: &[&[&str]]) -> Option<i64> {
     let root = root?;
     for path in paths {
-        if let Some(val) = get_path(root, path) {
-            if let Some(ts) = parse_ts_value(val) {
-                return Some(ts);
-            }
+        if let Some(val) = get_path(root, path)
+            && let Some(ts) = parse_ts_value(val)
+        {
+            return Some(ts);
         }
     }
     None

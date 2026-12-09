@@ -308,14 +308,13 @@ fn pick_string(root: Option<&Value>, paths: &[&[&str]]) -> Option<String> {
                 }
             }
         }
-        if found {
-            if let Some(text) = current.as_str() {
+        if found
+            && let Some(text) = current.as_str() {
                 let trimmed = text.trim();
                 if !trimmed.is_empty() {
                     return Some(trimmed.to_string());
                 }
             }
-        }
     }
     None
 }

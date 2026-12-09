@@ -149,13 +149,12 @@ fn launcher_commands(url: &str) -> Vec<Command> {
     gio.arg("open").arg(url);
     commands.push(gio);
 
-    if let Some(browser) = std::env::var_os("BROWSER") {
-        if !browser.is_empty() {
+    if let Some(browser) = std::env::var_os("BROWSER")
+        && !browser.is_empty() {
             let mut custom = Command::new(browser);
             custom.arg(url);
             commands.push(custom);
         }
-    }
 
     commands
 }

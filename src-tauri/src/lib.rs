@@ -38,8 +38,11 @@ fn apply_appimage_gio_workaround() {
 
     const DISABLED_GIO_MODULE_PATH: &str = "/__quota_appimage_disabled_gio_modules__";
 
-    std::env::set_var("GIO_MODULE_DIR", DISABLED_GIO_MODULE_PATH);
-    std::env::set_var("GIO_EXTRA_MODULES", DISABLED_GIO_MODULE_PATH);
+    // SAFETY: called once during process startup before other threads use these vars.
+    unsafe {
+        std::env::set_var("GIO_MODULE_DIR", DISABLED_GIO_MODULE_PATH);
+        std::env::set_var("GIO_EXTRA_MODULES", DISABLED_GIO_MODULE_PATH);
+    }
 }
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]

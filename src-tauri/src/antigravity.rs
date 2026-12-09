@@ -705,10 +705,8 @@ fn start_callback_listener() -> Result<CallbackListener, String> {
 
 fn spawn_callback_listener(listener: TcpListener) {
     std::thread::spawn(move || {
-        for stream in listener.incoming().take(1) {
-            if let Ok(mut stream) = stream {
-                handle_callback_stream(&mut stream);
-            }
+        for mut stream in listener.incoming().take(1).flatten() {
+            handle_callback_stream(&mut stream);
         }
     });
 }
@@ -1054,9 +1052,7 @@ fn parse_load_code_assist_status(raw: &Value) -> CodeAssistStatus {
                         .get("creditAmount")
                         .and_then(Value::as_str)
                         .and_then(|value| normalize_optional(value.to_string()));
-                    if credit_amount.is_none() {
-                        return None;
-                    }
+                    credit_amount.as_ref()?;
                     Some(AntigravityCreditInfo {
                         credit_type,
                         credit_amount,
@@ -1368,10 +1364,7 @@ fn build_account_id(email: &str, auth_id: Option<&str>) -> String {
         email.trim().to_lowercase(),
         auth_id.unwrap_or_default()
     );
-    format!(
-        "antigravity_{}",
-        format!("{:x}", md5::compute(key.as_bytes()))
-    )
+    format!("antigravity_{:x}", md5::compute(key.as_bytes()))
 }
 
 fn normalize_optional(value: String) -> Option<String> {

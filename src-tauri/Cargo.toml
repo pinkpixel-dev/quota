@@ -16,7 +16,7 @@ tauri-build = { version = "2", features = [] }
 
 [dependencies]
 quota-core = { path = "../quota-core" }
-tauri = { version = "2", features = ["tray-icon"] }
+tauri = { version = "2", features = ["tray-icon", "image-png"] }
 tauri-plugin-notification = "2"
 tauri-plugin-opener = "2"
 serde = { version = "1", features = ["derive"] }
@@ -27,6 +27,7 @@ dirs = "7.0"
 md5 = "0.8.1"
 rand = "0.10.5"
 reqwest = { version = "0.13.5", features = [
+    "form",
     "json",
     "rustls",
 ], default-features = false }

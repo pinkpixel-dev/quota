@@ -724,17 +724,13 @@ fn upsert_account_in(
             .as_ref()
             .and_then(|tokens| tokens.refresh_token.as_ref())
             .is_none()
-        {
-            if let Some(refresh_token) = existing
+            && let Some(refresh_token) = existing
                 .tokens
                 .and_then(|tokens| tokens.refresh_token)
                 .filter(|value| !value.trim().is_empty())
-            {
-                if let Some(tokens) = account.tokens.as_mut() {
+                && let Some(tokens) = account.tokens.as_mut() {
                     tokens.refresh_token = Some(refresh_token);
                 }
-            }
-        }
     }
     account.last_used = now_timestamp();
     save_account_in(storage_dir, &account)?;

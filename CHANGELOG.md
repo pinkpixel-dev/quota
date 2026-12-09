@@ -4,6 +4,10 @@ All notable changes to this project will be documented here.
 
 ## Unreleased
 
+### 🐛 Fixes
+
+- Linux system tray icons now publish a theme icon name instead of an absolute temp path, so GNOME Flashback and other AppIndicator hosts show Quota instead of a blank slot. This comes from Tauri 2.13 / `tray-icon` 0.27. The tray also uses a transparent mark so the colorful ring stays visible on dark panels.
+
 ### 🌐 Website
 
 - Added `website/`, a homepage and docs site built with Astro and Starlight. It covers the desktop app, the VS Code extension, `quota-cli`, and the Herdr plugin, with screenshots, install steps, and direct download links for each release.

@@ -1,5 +1,4 @@
 use base64::Engine;
-use rand::Rng;
 use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
 use std::fs;
@@ -237,8 +236,7 @@ fn normalize_str(s: Option<&str>) -> Option<String> {
 // ---------------------------------------------------------------------------
 
 fn generate_code_verifier() -> String {
-    let mut rng = rand::thread_rng();
-    let bytes: Vec<u8> = (0..32).map(|_| rng.gen::<u8>()).collect();
+    let bytes: Vec<u8> = (0..32).map(|_| rand::random::<u8>()).collect();
     base64::engine::general_purpose::URL_SAFE_NO_PAD.encode(bytes)
 }
 
@@ -250,8 +248,7 @@ fn generate_code_challenge(verifier: &str) -> String {
 }
 
 fn generate_uuid() -> String {
-    let mut rng = rand::thread_rng();
-    let b: [u8; 16] = rng.gen();
+    let b: [u8; 16] = rand::random();
     format!(
         "{:02x}{:02x}{:02x}{:02x}-{:02x}{:02x}-{:02x}{:02x}-{:02x}{:02x}-{:02x}{:02x}{:02x}{:02x}{:02x}{:02x}",
         b[0], b[1], b[2], b[3],
@@ -304,18 +301,15 @@ fn pick_f64(obj: Option<&serde_json::Value>, keys: &[&str]) -> Option<f64> {
     let obj = obj?.as_object()?;
     for key in keys {
         if let Some(val) = obj.get(*key) {
-            if let Some(n) = val.as_f64() {
-                if n.is_finite() {
+            if let Some(n) = val.as_f64()
+                && n.is_finite() {
                     return Some(n);
                 }
-            }
-            if let Some(s) = val.as_str() {
-                if let Ok(n) = s.trim().parse::<f64>() {
-                    if n.is_finite() {
+            if let Some(s) = val.as_str()
+                && let Ok(n) = s.trim().parse::<f64>()
+                    && n.is_finite() {
                         return Some(n);
                     }
-                }
-            }
         }
     }
     None
@@ -329,11 +323,10 @@ fn pick_pct(obj: Option<&serde_json::Value>, keys: &[&str]) -> Option<i32> {
 fn pick_bool_field(obj: Option<&serde_json::Value>, keys: &[&str]) -> Option<bool> {
     let obj = obj?.as_object()?;
     for key in keys {
-        if let Some(val) = obj.get(*key) {
-            if let Some(b) = val.as_bool() {
+        if let Some(val) = obj.get(*key)
+            && let Some(b) = val.as_bool() {
                 return Some(b);
             }
-        }
     }
     None
 }
@@ -388,13 +381,10 @@ fn apply_usage(account: &mut StoredCursorAccount, raw: &serde_json::Value) {
     if let Some(end_raw) = raw
         .get("billingCycleEnd")
         .or_else(|| raw.get("billing_cycle_end"))
-    {
-        if let Some(s) = end_raw.as_str() {
-            if let Ok(dt) = chrono::DateTime::parse_from_rfc3339(s) {
+        && let Some(s) = end_raw.as_str()
+            && let Ok(dt) = chrono::DateTime::parse_from_rfc3339(s) {
                 account.billing_cycle_end = Some(dt.timestamp());
             }
-        }
-    }
 }
 
 // ---------------------------------------------------------------------------
@@ -405,13 +395,12 @@ fn resolve_membership(profile: &StripeProfileResponse) -> Option<String> {
     let membership = normalize_str(profile.membership_type.as_deref());
     let individual = normalize_str(profile.individual_membership_type.as_deref());
 
-    if let Some(ref ind) = individual {
-        if !ind.eq_ignore_ascii_case("free")
+    if let Some(ref ind) = individual
+        && !ind.eq_ignore_ascii_case("free")
             && !matches!(membership.as_deref(), Some(m) if m.eq_ignore_ascii_case("enterprise"))
         {
             return Some(ind.clone());
         }
-    }
 
     membership.or(individual)
 }
@@ -611,15 +600,13 @@ async fn fetch_stripe_profile(
             // If it's a non-empty string, treat as pro
             if let Ok(serde_json::Value::String(s)) =
                 serde_json::from_str::<serde_json::Value>(&body)
-            {
-                if !s.trim().is_empty() {
+                && !s.trim().is_empty() {
                     return Some(StripeProfileResponse {
                         membership_type: Some("pro".to_string()),
                         individual_membership_type: None,
                         subscription_status: None,
                     });
                 }
-            }
         }
     }
     None
@@ -968,8 +955,8 @@ pub async fn cursor_oauth_login_complete(login_id: String) -> Result<CursorAccou
 
     for attempt in 0..POLL_MAX_ATTEMPTS {
         {
-            if let Ok(guard) = PENDING_CURSOR_OAUTH.lock() {
-                if let Some(ref s) = *guard {
+            if let Ok(guard) = PENDING_CURSOR_OAUTH.lock()
+                && let Some(ref s) = *guard {
                     if s.cancelled {
                         return Err("Login was cancelled".to_string());
                     }
@@ -977,7 +964,6 @@ pub async fn cursor_oauth_login_complete(login_id: String) -> Result<CursorAccou
                         return Err("Login session expired".to_string());
                     }
                 }
-            }
         }
 
         let resp = client
@@ -1082,11 +1068,10 @@ pub async fn cursor_oauth_login_complete(login_id: String) -> Result<CursorAccou
 #[tauri::command]
 pub fn cursor_oauth_login_cancel(login_id: Option<String>) -> Result<(), String> {
     if let Ok(mut guard) = PENDING_CURSOR_OAUTH.lock() {
-        if let Some(ref mut state) = *guard {
-            if login_id.is_none() || login_id.as_deref() == Some(state.login_id.as_str()) {
+        if let Some(ref mut state) = *guard
+            && (login_id.is_none() || login_id.as_deref() == Some(state.login_id.as_str())) {
                 state.cancelled = true;
             }
-        }
         *guard = None;
     }
     Ok(())
