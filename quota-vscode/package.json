@@ -13,7 +13,7 @@
     "directory": "quota-vscode"
   },
   "engines": {
-    "vscode": "^1.92.0"
+    "vscode": "^1.146.0"
   },
   "categories": [
     "Other"
@@ -240,9 +240,13 @@
     "package": "vsce package"
   },
   "devDependencies": {
-    "@types/node": "^22.0.0",
-    "@types/vscode": "^1.92.0",
-    "@vscode/vsce": "^2.32.0",
-    "typescript": "^5.6.0"
+    "@types/node": "^26.6.11",
+    "@types/vscode": "^1.146.0",
+    "@vscode/vsce": "^4.1.1",
+    "typescript": "^7.0.2"
+  },
+  "allowScripts": {
+    "@vscode/vsce-sign@2.1.1": true,
+    "keytar@7.9.0": true
   }
 }

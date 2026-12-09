@@ -9,7 +9,7 @@ homepage = "https://pinkpixel.dev"
 readme = "README.md"
 keywords = ["usage", "quota", "claude", "codex", "herdr"]
 categories = ["command-line-utilities", "development-tools"]
-edition = "2021"
+edition = "2024"
 
 [lib]
 name = "quota_cli"
