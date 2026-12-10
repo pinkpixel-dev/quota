@@ -6,9 +6,25 @@
 
 #![cfg(target_os = "linux")]
 
+use std::ffi::OsStr;
 use std::process::Command;
 
 use quota_lib::external_open::sanitize_appimage_env;
+
+/// Sets a process env var for this serialized integration test.
+///
+/// SAFETY: all cases run inside one `#[test]` body, so no other test thread
+/// observes these mutations concurrently.
+fn set_env(key: &str, value: impl AsRef<OsStr>) {
+    unsafe { std::env::set_var(key, value) }
+}
+
+/// Clears a process env var for this serialized integration test.
+///
+/// SAFETY: same single-test isolation as [`set_env`].
+fn clear_env(key: &str) {
+    unsafe { std::env::remove_var(key) }
+}
 
 /// Reads the environment a child actually receives.
 fn child_env(command: &mut Command) -> Vec<(String, String)> {
@@ -39,17 +55,17 @@ fn an_appimage_never_leaks_its_environment_into_the_browser_launcher() {
 fn the_appimage_environment_is_removed_only_when_running_from_an_appimage() {
     let appdir = "/tmp/.mount_quotaTEST";
 
-    std::env::set_var("APPDIR", appdir);
-    std::env::set_var("APPIMAGE", "/home/user/Quota.AppImage");
-    std::env::set_var(
+    set_env("APPDIR", appdir);
+    set_env("APPIMAGE", "/home/user/Quota.AppImage");
+    set_env(
         "LD_LIBRARY_PATH",
         format!("{appdir}/usr/lib:{appdir}/usr/lib64"),
     );
-    std::env::set_var("GIO_MODULE_DIR", "/__quota_appimage_disabled_gio_modules__");
-    std::env::set_var("GTK_THEME", "Adwaita:dark");
-    std::env::set_var("GDK_BACKEND", "x11");
-    std::env::set_var("PATH", format!("{appdir}/usr/bin:/usr/local/bin:/usr/bin"));
-    std::env::set_var(
+    set_env("GIO_MODULE_DIR", "/__quota_appimage_disabled_gio_modules__");
+    set_env("GTK_THEME", "Adwaita:dark");
+    set_env("GDK_BACKEND", "x11");
+    set_env("PATH", format!("{appdir}/usr/bin:/usr/local/bin:/usr/bin"));
+    set_env(
         "XDG_DATA_DIRS",
         format!("{appdir}/usr/share:/usr/share:/usr/local/share"),
     );
@@ -90,8 +106,8 @@ fn the_appimage_environment_is_removed_only_when_running_from_an_appimage() {
     );
 
     // A normal deb/rpm install has no AppDir, so nothing should be touched.
-    std::env::remove_var("APPDIR");
-    std::env::set_var("LD_LIBRARY_PATH", "/opt/vendor/lib");
+    clear_env("APPDIR");
+    set_env("LD_LIBRARY_PATH", "/opt/vendor/lib");
 
     let mut command = Command::new("env");
     sanitize_appimage_env(&mut command);
@@ -140,9 +156,9 @@ fn the_launcher_receives_the_url_with_a_clean_environment_and_falls_back_on_fail
     let appdir = "/tmp/.mount_quotaTEST";
     let host_path = std::env::var("PATH").unwrap_or_default();
 
-    std::env::set_var("APPDIR", appdir);
-    std::env::set_var("LD_LIBRARY_PATH", format!("{appdir}/usr/lib"));
-    std::env::set_var(
+    set_env("APPDIR", appdir);
+    set_env("LD_LIBRARY_PATH", format!("{appdir}/usr/lib"));
+    set_env(
         "PATH",
         format!("{}:{appdir}/usr/bin:{host_path}", dir.display()),
     );
@@ -169,6 +185,6 @@ fn the_launcher_receives_the_url_with_a_clean_environment_and_falls_back_on_fail
         );
     }
 
-    std::env::set_var("PATH", host_path);
+    set_env("PATH", host_path);
     std::fs::remove_dir_all(&dir).ok();
 }
