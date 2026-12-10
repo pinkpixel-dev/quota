@@ -342,9 +342,12 @@ mod tests {
         }
         impl Drop for EnvRestore {
             fn drop(&mut self) {
-                match &self.original {
-                    Some(value) => std::env::set_var("KIMI_CODE_BASE_URL", value),
-                    None => std::env::remove_var("KIMI_CODE_BASE_URL"),
+                // SAFETY: held behind ENV_LOCK for the duration of this test.
+                unsafe {
+                    match &self.original {
+                        Some(value) => std::env::set_var("KIMI_CODE_BASE_URL", value),
+                        None => std::env::remove_var("KIMI_CODE_BASE_URL"),
+                    }
                 }
             }
         }
@@ -352,13 +355,18 @@ mod tests {
             original: std::env::var_os("KIMI_CODE_BASE_URL"),
         };
 
-        std::env::remove_var("KIMI_CODE_BASE_URL");
+        // SAFETY: ENV_LOCK serializes env mutations in this test module.
+        unsafe {
+            std::env::remove_var("KIMI_CODE_BASE_URL");
+        }
         assert_eq!(
             usage_url_from_env().unwrap(),
             format!("{DEFAULT_USAGE_BASE_URL}/usages")
         );
 
-        std::env::set_var("KIMI_CODE_BASE_URL", " https://API.KIMI.AI:443/coding/v1/ ");
+        unsafe {
+            std::env::set_var("KIMI_CODE_BASE_URL", " https://API.KIMI.AI:443/coding/v1/ ");
+        }
         assert_eq!(
             usage_url_from_env().unwrap(),
             "https://api.kimi.ai/coding/v1/usages"
@@ -368,7 +376,9 @@ mod tests {
             "http://api.kimi.com/coding/v1",
             "https://token@evil.example/",
         ] {
-            std::env::set_var("KIMI_CODE_BASE_URL", raw);
+            unsafe {
+                std::env::set_var("KIMI_CODE_BASE_URL", raw);
+            }
             let error = usage_url_from_env().unwrap_err();
             assert!(
                 matches!(&error, LocalUsageError::Request(detail) if detail == INVALID_BASE_URL_DETAIL)
@@ -378,10 +388,12 @@ mod tests {
             assert!(!rendered.contains(raw), "echoes value: {raw:?}");
         }
 
-        std::env::set_var(
-            "KIMI_CODE_BASE_URL",
-            std::ffi::OsStr::from_bytes(b"https://api.kimi.com/coding/v1/\xFF"),
-        );
+        unsafe {
+            std::env::set_var(
+                "KIMI_CODE_BASE_URL",
+                std::ffi::OsStr::from_bytes(b"https://api.kimi.com/coding/v1/\xFF"),
+            );
+        }
         let error = usage_url_from_env().unwrap_err();
         assert!(matches!(error, LocalUsageError::Request(_)));
         assert!(!format!("{} {:?}", error, error).contains('\u{FFFD}'));

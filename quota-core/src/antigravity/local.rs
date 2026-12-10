@@ -447,11 +447,10 @@ pub fn choose_credentials(
     gemini_file: impl FnOnce() -> Result<LocalAntigravityCredentials, LocalCredentialError>,
     now_ms: i64,
 ) -> Result<LocalAntigravityCredentials, LocalCredentialError> {
-    if let Ok(credentials) = &cli {
-        if !credentials.needs_refresh_at_ms(now_ms) {
+    if let Ok(credentials) = &cli
+        && !credentials.needs_refresh_at_ms(now_ms) {
             return cli;
         }
-    }
     let keyring_result = keyring();
     if keyring_result.is_ok() {
         return keyring_result;

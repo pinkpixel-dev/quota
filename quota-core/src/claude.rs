@@ -172,11 +172,10 @@ pub async fn claude_oauth_login_complete(
         return Err("Claude OAuth login expired. Start again.".to_string());
     }
     let (code, callback_state) = parse_callback_input(&callback_or_code)?;
-    if let Some(callback_state) = callback_state {
-        if callback_state != pending.state {
+    if let Some(callback_state) = callback_state
+        && callback_state != pending.state {
             return Err("Claude OAuth callback state did not match. Start again.".to_string());
         }
-    }
     let token_response = exchange_oauth_code(&pending, &code).await?;
     let access_token = read_string_path(&token_response, &["access_token"]).ok_or_else(|| {
         "Claude OAuth token response did not include an access token.".to_string()

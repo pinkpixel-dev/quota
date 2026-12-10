@@ -1,9 +1,9 @@
 use serde::Deserialize;
 use std::sync::Mutex;
 use tauri::{
+    App, AppHandle, Emitter, Manager, State, Wry,
     menu::{Menu, MenuItem, PredefinedMenuItem},
     tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent},
-    App, AppHandle, Emitter, Manager, State, Wry,
 };
 
 const REFRESH_MENU_ID: &str = "refresh-usage";

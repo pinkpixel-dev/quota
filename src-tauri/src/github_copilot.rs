@@ -1,5 +1,4 @@
 use base64::Engine;
-use rand::Rng;
 use reqwest::header::{ACCEPT, AUTHORIZATION, USER_AGENT};
 use serde::{Deserialize, Serialize};
 use std::fs;
@@ -212,8 +211,7 @@ fn now_timestamp() -> i64 {
 }
 
 fn generate_login_id() -> String {
-    let mut rng = rand::thread_rng();
-    let bytes: Vec<u8> = (0..24).map(|_| rng.gen::<u8>()).collect();
+    let bytes: Vec<u8> = (0..24).map(|_| rand::random::<u8>()).collect();
     base64::engine::general_purpose::URL_SAFE_NO_PAD.encode(bytes)
 }
 

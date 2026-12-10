@@ -2,7 +2,23 @@ use quota_core::kimi::local::{
     local_credentials_path, read_local_credentials_at, LocalCredentialError,
 };
 use serde_json::json;
+use std::ffi::OsStr;
 use std::path::PathBuf;
+
+/// Sets a process env var for this serialized Kimi home test.
+///
+/// SAFETY: only one test body touches `KIMI_CODE_HOME`, and it restores the
+/// prior value before returning.
+fn set_env(key: &str, value: impl AsRef<OsStr>) {
+    unsafe { std::env::set_var(key, value) }
+}
+
+/// Clears a process env var for this serialized Kimi home test.
+///
+/// SAFETY: same single-test isolation as [`set_env`].
+fn clear_env(key: &str) {
+    unsafe { std::env::remove_var(key) }
+}
 
 struct Fixture(PathBuf);
 
@@ -121,24 +137,24 @@ fn expired_oauth_asks_the_cli_to_renew_without_changing_credentials() {
 fn resolves_only_the_new_kimi_code_home() {
     // This is the only test in this process that consults KIMI_CODE_HOME.
     let original = std::env::var_os("KIMI_CODE_HOME");
-    std::env::remove_var("KIMI_CODE_HOME");
+    clear_env("KIMI_CODE_HOME");
     assert_eq!(
         local_credentials_path().unwrap(),
         dirs::home_dir()
             .unwrap()
             .join(".kimi-code/credentials/kimi-code.json")
     );
-    std::env::set_var("KIMI_CODE_HOME", "  '/tmp/quota-kimi-relocated'  ");
+    set_env("KIMI_CODE_HOME", "  '/tmp/quota-kimi-relocated'  ");
     assert_eq!(
         local_credentials_path().unwrap(),
         PathBuf::from("/tmp/quota-kimi-relocated/credentials/kimi-code.json")
     );
-    std::env::set_var("KIMI_CODE_HOME", "   ");
+    set_env("KIMI_CODE_HOME", "   ");
     assert!(local_credentials_path()
         .unwrap()
         .ends_with(".kimi-code/credentials/kimi-code.json"));
     match original {
-        Some(value) => std::env::set_var("KIMI_CODE_HOME", value),
-        None => std::env::remove_var("KIMI_CODE_HOME"),
+        Some(value) => set_env("KIMI_CODE_HOME", value),
+        None => clear_env("KIMI_CODE_HOME"),
     }
 }

@@ -639,10 +639,8 @@ fn start_callback_listener(port: u16) -> Result<(), String> {
         )
     })?;
     std::thread::spawn(move || {
-        for stream in listener.incoming().take(1) {
-            if let Ok(mut stream) = stream {
-                handle_callback_stream(&mut stream);
-            }
+        for mut stream in listener.incoming().take(1).flatten() {
+            handle_callback_stream(&mut stream);
         }
     });
     Ok(())
@@ -822,17 +820,6 @@ fn upsert_token_response_in(
         refresh_token,
         account_id: None,
     })?;
-
-    let account = if let Some(existing_account_id) = existing_account_id {
-        let existing = load_account_in(storage_dir, existing_account_id).ok();
-        if existing.as_ref().map(|existing| existing.id.as_str()) == Some(account.id.as_str()) {
-            account
-        } else {
-            account
-        }
-    } else {
-        account
-    };
 
     upsert_account_in(storage_dir, account)
 }
